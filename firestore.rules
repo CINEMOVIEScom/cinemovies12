@@ -1,0 +1,224 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isSafeOptionalUrl(val) {
+      return val is string
+        && val.size() <= 1000
+        && val.matches('^(|https?://.+)$');
+    }
+
+    function isValidCast(cast) {
+      return cast is list
+        && cast.size() <= 10
+        && (cast.size() == 0 || (cast[0] is string && cast[0].size() <= 80));
+    }
+
+    function hasExactMovieKeys(data) {
+      return data.keys().hasAll([
+        'ownerId',
+        'title',
+        'year',
+        'runtimeMinutes',
+        'genre',
+        'secondaryGenre',
+        'rating',
+        'language',
+        'country',
+        'director',
+        'cast',
+        'certification',
+        'tagline',
+        'synopsis',
+        'videoUrl',
+        'posterUrl',
+        'backdropUrl',
+        'paletteKey',
+        'motif',
+        'inWatchlist',
+        'userRating',
+        'featuredHero',
+        'awards',
+        'createdAt',
+        'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId',
+        'title',
+        'year',
+        'runtimeMinutes',
+        'genre',
+        'secondaryGenre',
+        'rating',
+        'language',
+        'country',
+        'director',
+        'cast',
+        'certification',
+        'tagline',
+        'synopsis',
+        'videoUrl',
+        'posterUrl',
+        'backdropUrl',
+        'paletteKey',
+        'motif',
+        'inWatchlist',
+        'userRating',
+        'featuredHero',
+        'awards',
+        'createdAt',
+        'updatedAt'
+      ]);
+    }
+
+    function isValidMovie(data) {
+      return hasExactMovieKeys(data)
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 120
+        && data.year is int
+        && data.year >= 1888
+        && data.year <= 2035
+        && data.runtimeMinutes is int
+        && data.runtimeMinutes >= 1
+        && data.runtimeMinutes <= 999
+        && data.genre is string
+        && data.genre in ['Sci-Fi', 'Drama', 'Thriller', 'Action', 'Mystery', 'Animation']
+        && data.secondaryGenre is string
+        && data.secondaryGenre.size() <= 40
+        && (data.rating is int || data.rating is float)
+        && data.rating >= 0
+        && data.rating <= 10
+        && data.language is string
+        && data.language.size() <= 60
+        && data.country is string
+        && data.country.size() <= 60
+        && data.director is string
+        && data.director.size() <= 100
+        && isValidCast(data.cast)
+        && data.certification is string
+        && data.certification.size() <= 16
+        && data.tagline is string
+        && data.tagline.size() <= 200
+        && data.synopsis is string
+        && data.synopsis.size() <= 2000
+        && isSafeOptionalUrl(data.videoUrl)
+        && isSafeOptionalUrl(data.posterUrl)
+        && isSafeOptionalUrl(data.backdropUrl)
+        && data.paletteKey is string
+        && data.paletteKey in ['obsidian', 'amber', 'crimson', 'coastal', 'forest', 'indigo']
+        && data.motif is string
+        && data.motif in ['orbit', 'cello', 'wave', 'aperture', 'compass', 'prism']
+        && data.inWatchlist is bool
+        && data.userRating is int
+        && data.userRating >= 0
+        && data.userRating <= 5
+        && data.featuredHero is bool
+        && data.awards is string
+        && data.awards.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/movies/{movieId} {
+      // Single-document read strictly isolated to verified owner
+      allow get: if isValidId(userId)
+        && isValidId(movieId)
+        && isOwner(userId)
+        && existing().ownerId == request.auth.uid;
+
+      // List query explicitly enforces ownerId on resource.data
+      allow list: if isOwner(userId)
+        && resource.data.ownerId == request.auth.uid;
+
+      // Create enforces strict schema, owner match, and server timestamps
+      allow create: if isValidId(userId)
+        && isValidId(movieId)
+        && isOwner(userId)
+        && isValidMovie(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      // Action-based update wrapped by validation helper
+      allow update: if isValidId(userId)
+        && isValidId(movieId)
+        && isOwner(userId)
+        && isValidMovie(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Toggle watchlist
+          incoming().diff(existing()).affectedKeys().hasOnly(['inWatchlist', 'updatedAt'])
+          // Action: Update personal rating
+          || incoming().diff(existing()).affectedKeys().hasOnly(['userRating', 'updatedAt'])
+          // Action: Toggle Hero Spotlight feature
+          || incoming().diff(existing()).affectedKeys().hasOnly(['featuredHero', 'updatedAt'])
+          // Action: Edit full film details and cloud URLs
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'year',
+            'runtimeMinutes',
+            'genre',
+            'secondaryGenre',
+            'rating',
+            'language',
+            'country',
+            'director',
+            'cast',
+            'certification',
+            'tagline',
+            'synopsis',
+            'videoUrl',
+            'posterUrl',
+            'backdropUrl',
+            'paletteKey',
+            'motif',
+            'inWatchlist',
+            'featuredHero',
+            'awards',
+            'updatedAt'
+          ])
+        );
+
+      // Delete strictly restricted to verified owner
+      allow delete: if isValidId(userId)
+        && isValidId(movieId)
+        && isOwner(userId)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}

@@ -1,0 +1,170 @@
+{
+  "entities": {
+    "Movie": {
+      "title": "Movie",
+      "description": "A user-managed film entry in a Cinemovies personal library, supporting optional cloud video and image URLs.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user who owns this film entry."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Title of the film."
+        },
+        "year": {
+          "type": "integer",
+          "description": "Release year between 1888 and 2035."
+        },
+        "runtimeMinutes": {
+          "type": "integer",
+          "description": "Runtime in minutes between 1 and 999."
+        },
+        "genre": {
+          "type": "string",
+          "enum": ["Sci-Fi", "Drama", "Thriller", "Action", "Mystery", "Animation"],
+          "description": "Primary film genre."
+        },
+        "secondaryGenre": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Optional secondary genre label."
+        },
+        "rating": {
+          "type": "number",
+          "description": "Film rating between 0 and 10."
+        },
+        "language": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Primary spoken language or languages."
+        },
+        "country": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Country or region of origin."
+        },
+        "director": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Director name."
+        },
+        "cast": {
+          "type": "array",
+          "description": "Up to 10 principal cast member names."
+        },
+        "certification": {
+          "type": "string",
+          "maxLength": 16,
+          "description": "Optional content certification rating (e.g. PG, PG-13, R)."
+        },
+        "tagline": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Optional short tagline."
+        },
+        "synopsis": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Film synopsis or personal notes."
+        },
+        "videoUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "pattern": "^(|https?://.+)$",
+          "description": "Optional cloud video or stream URL (Google Drive, YouTube, Vimeo, Dropbox, MP4/WebM, etc.)."
+        },
+        "posterUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "pattern": "^(|https?://.+)$",
+          "description": "Optional vertical poster image cloud URL."
+        },
+        "backdropUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "pattern": "^(|https?://.+)$",
+          "description": "Optional widescreen backdrop image cloud URL."
+        },
+        "paletteKey": {
+          "type": "string",
+          "enum": ["obsidian", "amber", "crimson", "coastal", "forest", "indigo"],
+          "description": "Color theme key for fallback typographic poster art."
+        },
+        "motif": {
+          "type": "string",
+          "enum": ["orbit", "cello", "wave", "aperture", "compass", "prism"],
+          "description": "Vector motif key for fallback typographic poster art."
+        },
+        "inWatchlist": {
+          "type": "boolean",
+          "description": "Whether the film is saved in the owner's watchlist."
+        },
+        "userRating": {
+          "type": "integer",
+          "description": "Owner's personal rating from 0 (unrated) to 5 stars."
+        },
+        "featuredHero": {
+          "type": "boolean",
+          "description": "Whether this film is pinned to the Hero spotlight."
+        },
+        "awards": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Optional festival selection or award note."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-assigned creation timestamp (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-assigned last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "year",
+        "runtimeMinutes",
+        "genre",
+        "secondaryGenre",
+        "rating",
+        "language",
+        "country",
+        "director",
+        "cast",
+        "certification",
+        "tagline",
+        "synopsis",
+        "videoUrl",
+        "posterUrl",
+        "backdropUrl",
+        "paletteKey",
+        "motif",
+        "inWatchlist",
+        "userRating",
+        "featuredHero",
+        "awards",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/movies/{movieId}": {
+      "schema": {
+        "$ref": "#/entities/Movie"
+      },
+      "description": "Private owner-scoped film library documents containing metadata, cloud media URLs, watchlist status, and personal star ratings."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Cinemovies",
+  "description": "A curated cinema discovery platform to explore featured films, browse by genre, preview trailers, and manage your personal watchlist.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
